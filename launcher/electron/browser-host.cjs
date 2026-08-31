@@ -1044,7 +1044,10 @@ class BrowserHost {
         tab.view.webContents.disableDeviceEmulation();
         tab.deviceEmulationViewport = null;
       }
-      if (tab.rendererReady) tab.deviceEmulationDirty = false;
+      if (tab.rendererReady) {
+        tab.deviceEmulationDirty = false;
+        tab.view.webContents.invalidate();
+      }
     } else {
       // A WebContentsView born outside a hidden BrowserWindow has a 0x0 renderer even when its
       // native bounds and View visibility are non-zero. Device emulation gives background turns
@@ -1519,6 +1522,7 @@ class BrowserHost {
       tab.connectorBound = connectorBound === true;
       tab.lastHeartbeatAt = Date.now();
       if (hideAfterTurn && !this.activeTraceId) this.hide();
+      this.syncViewVisibility();
       this.logger.info("browser.tab_retained", { tabId: tab.id, traceId });
       this.publishState?.(this.snapshot());
       this.writeDescriptor();

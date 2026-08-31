@@ -495,6 +495,7 @@ test("visible turn tabs establish native bounds before clearing background emula
       webContents: {
         enableDeviceEmulation: options => events.push(["emulate", options]),
         disableDeviceEmulation: () => events.push(["disable-emulation"]),
+        invalidate: () => events.push(["invalidate"]),
       },
     },
   };
@@ -520,6 +521,7 @@ test("visible turn tabs establish native bounds before clearing background emula
     ["home", false],
     ["bounds", { x: 280, y: 64, width: 840, height: 656 }],
     ["disable-emulation"],
+    ["invalidate"],
     ["visible", true],
   ]);
   assert.equal(tab.deviceEmulationViewport, null);
@@ -1881,6 +1883,7 @@ test("ending one browser turn does not stop another running tab", async () => {
 
 test("a completed keyed turn is retained for thirty minutes and preserves its acknowledgement", async () => {
   const throttling = [];
+  const visibility = [];
   const tab = {
     id: "tab-retained",
     surfaceId: "surface-retained",
@@ -1901,7 +1904,7 @@ test("a completed keyed turn is retained for thirty minutes and preserves its ac
     closedTurnOwners: new Map(),
     userCancelledTurnOwners: new Map(),
     selectedTabId: tab.id,
-    syncViewVisibility() {},
+    syncViewVisibility() { visibility.push("sync"); },
     writeDescriptor() {},
     publishState() {},
     snapshot: () => ({ tabs: [] }),
@@ -1926,6 +1929,7 @@ test("a completed keyed turn is retained for thirty minutes and preserves its ac
   assert.equal(tab.connectorBound, true);
   assert.equal(Number.isFinite(tab.lastHeartbeatAt), true);
   assert.deepEqual(throttling, [true]);
+  assert.deepEqual(visibility, ["sync"]);
 
   const retainedAt = tab.lastHeartbeatAt;
   BrowserHost.prototype.reapExpiredTurnTabs.call(fixture, retainedAt + (30 * 60 * 1000) - 1);
@@ -2002,6 +2006,7 @@ test("a completed connector turn without binding is released instead of retained
 
 test("failed and aborted browser turns release their tab slots", async () => {
   for (const status of ["failed", "aborted"]) {
+    const visibility = [];
     let closed = false;
     const tab = {
       id: `tab-${status}`,
@@ -2021,9 +2026,9 @@ test("failed and aborted browser turns release their tab slots", async () => {
       userCancelledTurnOwners: new Map(),
       selectedTabId: tab.id,
       window: { contentView: { removeChildView() {} } },
-      syncViewVisibility() {},
-      writeDescriptor() {},
-      publishState() {},
+    syncViewVisibility() { visibility.push("sync"); return undefined; },
+    writeDescriptor() {},
+    publishState() {},
       snapshot: () => ({ tabs: [] }),
       hide() {},
       logger: { info() {} },
